@@ -7,7 +7,7 @@ if (session_status() === PHP_SESSION_NONE) {
 $host = "localhost";
 $username = "root";
 $password = "";
-$database = "ship_logistics_db";
+$database = "logistics";
 
 $conn = new mysqli(
     $host,

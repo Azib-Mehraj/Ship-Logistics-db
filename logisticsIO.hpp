@@ -19,6 +19,19 @@ public:
     void deleteEmployee();
 };
 
+class ShipManager {
+    private:
+        DBConnection& db;
+        const LoggedInUser& currentUser;
+    public:
+        ShipManager(DBConnection& connection, const LoggedInUser& user);
+        void showMenu();
+        void viewShips();
+        void addShip();
+        void updateShip();
+        void deleteShip();
+    };
+
 class LogisticsApp {
 private:
     DBConnection& db;
