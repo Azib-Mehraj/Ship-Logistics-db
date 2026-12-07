@@ -170,7 +170,7 @@ void LogisticsApp::run() {
         cout << "1. Employee Management\n";
         cout << "2. Ship Management\n";
         cout << "3. Route Management\n";
-        cout << "4. Shipment Management (in progress)\n";
+        cout << "4. Shipment Management\n";
         cout << "0. Logout\n";
         cout << "===========================================\n";
         cout << "Enter your choice: ";
@@ -891,7 +891,326 @@ void RouteManager::addRouteStops() {
 
 //ShipmentManager functions
 
-void ShipmentManager::viewShipments() {}
-void ShipmentManager::addShipment() {}
-void ShipmentManager::updateShipment() {}
-void ShipmentManager::deleteShipment() {}
+void ShipmentManager::viewShipments() {
+    try {
+        mysqlx::Session& session = db.getSession();
+        mysqlx::SqlResult result = session.sql(
+            "SELECT sh.shipment_id, "
+            "sh.sender_name, "
+            "sh.receiver_name, "
+            "sh.weight, "
+            "sh.cargo_type, "
+            "DATE_FORMAT(sh.booking_date, '%Y-%m-%d'), "
+            "sh.current_status, "
+            "COALESCE(s.name, 'Not assigned') "
+            "FROM logistics.shipment AS sh "
+            "LEFT JOIN logistics.ship AS s "
+            "ON sh.ship_id = s.ship_id "
+            "ORDER BY sh.shipment_id"
+        ).execute();
+        cout << "\n========== SHIPMENT LIST ==========\n";
+        bool found = false;
+
+        for (mysqlx::Row row : result) {
+            found = true;
+            cout << "\nShipment ID: "
+                 << row[0].get<unsigned int>() << "\n";
+            cout << "Sender: "
+                 << row[1].get<string>() << "\n";
+            cout << "Receiver: "
+                 << row[2].get<string>() << "\n";
+            cout << "Weight: "
+                 << row[3].get<double>() << "\n";
+            cout << "Cargo Type: "
+                 << row[4].get<string>() << "\n";
+            cout << "Booking Date: "
+                 << row[5].get<string>() << "\n";
+            cout << "Status: "
+                 << row[6].get<string>() << "\n";
+            cout << "Assigned Ship: "
+                 << row[7].get<string>() << "\n";
+            cout << "-----------------------------------\n";
+        }
+        if (!found) {
+            cout << "No shipments found.\n";
+        }
+        cout << "===================================\n";
+    }
+    catch (const mysqlx::Error& error) {
+        cerr << "Database error retrieving shipments: "
+             << error.what() << "\n";
+    }
+    catch (const exception& error) {
+        cerr << "Error retrieving shipments: "
+             << error.what() << "\n";
+    }
+}
+
+void ShipmentManager::addShipment() {
+    try {
+        mysqlx::Session& session = db.getSession();
+        string senderName; //inputs
+        string receiverName;
+        string cargoType;
+        string bookingDate;
+        string status;
+        double weight;
+        int statusChoice;
+        int shipId;
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        cout << "\n========== ADD SHIPMENT ==========\n";
+        cout << "Enter sender name: ";
+        getline(cin, senderName);
+        cout << "Enter receiver name: ";
+        getline(cin, receiverName);
+        cout << "Enter cargo weight: ";
+        if (!(cin >> weight) || weight <= 0) {
+            cout << "Invalid weight. Weight must be greater than 0.\n";
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            return;
+        }
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        cout << "Enter cargo type: ";
+        getline(cin, cargoType);
+        cout << "Enter booking date (YYYY-MM-DD): ";
+        getline(cin, bookingDate);
+        if (bookingDate.length() != 10 ||
+            bookingDate[4] != '-' ||
+            bookingDate[7] != '-') {
+            cout << "Invalid date format. Use YYYY-MM-DD.\n";
+            return;
+        }
+        for (int i = 0; i < 10; i++) {
+            if (i == 4 || i == 7) {
+                continue;
+            }
+
+            if (!isdigit(static_cast<unsigned char>(bookingDate[i]))) {
+                cout << "Invalid date format. Use YYYY-MM-DD.\n";
+                return;
+            }
+        }
+
+        cout << "\nSelect shipment status:\n";
+        cout << "1. Booked\n";
+        cout << "2. In Transit\n";
+        cout << "3. Delivered\n";
+        cout << "4. Cancelled\n";
+        cout << "Enter choice: ";
+        if (!(cin >> statusChoice) ||
+            statusChoice < 1 || statusChoice > 4) {
+            cout << "Invalid status choice.\n";
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            return;
+        }
+
+        switch (statusChoice) {
+        case 1: status = "Booked"; break;
+        case 2: status = "In Transit"; break;
+        case 3: status = "Delivered"; break;
+        case 4: status = "Cancelled"; break;
+        }
+        cout << "Enter ship ID (0 for no ship assigned): ";
+        if (!(cin >> shipId) || shipId < 0) {
+            cout << "Invalid ship ID.\n";
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            return;
+        }
+
+        auto result = session.sql(
+            "INSERT INTO logistics.shipment "
+            "(sender_name, receiver_name, weight, cargo_type, "
+            "booking_date, current_status, ship_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, 0))"
+        )
+        .bind(
+            senderName,
+            receiverName,
+            weight,
+            cargoType,
+            bookingDate,
+            status,
+            shipId
+        ).execute();
+        cout << "\nShipment added successfully!\n";
+        cout << "New Shipment ID: "
+             << result.getAutoIncrementValue() << "\n";
+    }
+    catch (const mysqlx::Error& error) {
+        cerr << "Database error adding shipment: "
+             << error.what() << "\n";
+    }
+    catch (const exception& error) {
+        cerr << "Error adding shipment: "
+             << error.what() << "\n";
+    }
+}
+
+void ShipmentManager::updateShipment() {
+    try {
+        mysqlx::Session& session = db.getSession();
+        unsigned int shipmentId; //inputs
+        string senderName;
+        string receiverName;
+        string cargoType;
+        string bookingDate;
+        string status;
+        double weight;
+        int statusChoice;
+        int shipId;
+        cout << "\n========== UPDATE SHIPMENT ==========\n";
+        cout << "Enter shipment ID to update: ";
+        if (!(cin >> shipmentId) || shipmentId == 0) {
+            cout << "Invalid shipment ID.\n";
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            return;
+        }
+        auto check = session.sql(
+            "SELECT shipment_id FROM logistics.shipment WHERE shipment_id = ?"
+        ).bind(shipmentId).execute();
+
+        if (check.count() == 0) {
+            cout << "Shipment not found.\n";
+            return;
+        }
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        cout << "Enter new sender name: ";
+        getline(cin, senderName);
+        cout << "Enter new receiver name: ";
+        getline(cin, receiverName);
+        cout << "Enter new cargo weight: ";
+        if (!(cin >> weight) || weight <= 0) {
+            cout << "Invalid weight. Weight must be greater than 0.\n";
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            return;
+        }
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        cout << "Enter new cargo type: ";
+        getline(cin, cargoType);
+        cout << "Enter new booking date (YYYY-MM-DD): ";
+        getline(cin, bookingDate);
+        if (bookingDate.length() != 10 ||
+            bookingDate[4] != '-' ||
+            bookingDate[7] != '-') {
+            cout << "Invalid date format. Use YYYY-MM-DD.\n";
+            return;
+        }
+        for (int i = 0; i < 10; i++) {
+            if (i == 4 || i == 7) continue;
+            if (!isdigit(static_cast<unsigned char>(bookingDate[i]))) {
+                cout << "Invalid date format. Use YYYY-MM-DD.\n";
+                return;
+            }
+        }
+
+        cout << "\nSelect new shipment status:\n";
+        cout << "1. Booked\n";
+        cout << "2. In Transit\n";
+        cout << "3. Delivered\n";
+        cout << "4. Cancelled\n";
+        cout << "Enter choice: ";
+        if (!(cin >> statusChoice) ||
+            statusChoice < 1 || statusChoice > 4) {
+            cout << "Invalid status choice.\n";
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            return;
+        }
+        switch (statusChoice) {
+        case 1: status = "Booked"; break;
+        case 2: status = "In Transit"; break;
+        case 3: status = "Delivered"; break;
+        case 4: status = "Cancelled"; break;
+        }
+
+        cout << "Enter new ship ID (0 for no ship assigned): ";
+        if (!(cin >> shipId) || shipId < 0) {
+            cout << "Invalid ship ID.\n";
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            return;
+        }
+        session.sql(
+            "UPDATE logistics.shipment SET "
+            "sender_name = ?, receiver_name = ?, weight = ?, "
+            "cargo_type = ?, booking_date = ?, current_status = ?, "
+            "ship_id = NULLIF(?, 0) "
+            "WHERE shipment_id = ?"
+        )
+        .bind(
+            senderName,
+            receiverName,
+            weight,
+            cargoType,
+            bookingDate,
+            status,
+            shipId,
+            shipmentId
+        ).execute();
+
+        cout << "\nShipment updated successfully!\n";
+    }
+    catch (const mysqlx::Error& error) {
+        cerr << "Database error updating shipment: "
+             << error.what() << "\n";
+    }
+    catch (const exception& error) {
+        cerr << "Error updating shipment: "
+             << error.what() << "\n";
+    }
+}
+
+void ShipmentManager::deleteShipment() {
+    if (!hasPermission(currentUser, "DELETE_RECORDS")) {
+        cout << "You do not have permission to delete shipments.\n";
+        return;
+    }
+    try {
+        mysqlx::Session& session = db.getSession();
+        unsigned int shipmentId;
+        char confirmation;
+
+        cout << "\n========== DELETE SHIPMENT ==========\n";
+        cout << "Enter shipment ID to delete: ";
+        if (!(cin >> shipmentId) || shipmentId == 0) {
+            cout << "Invalid shipment ID.\n";
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            return;
+        }
+        auto check = session.sql(
+            "SELECT shipment_id FROM logistics.shipment "
+            "WHERE shipment_id = ?"
+        ).bind(shipmentId).execute();
+
+        if (check.count() == 0) {
+            cout << "Shipment not found.\n";
+            return;
+        }
+        cout << "Are you sure you want to delete shipment "
+             << shipmentId << "? (Y/N): ";
+        cin >> confirmation;
+        if (confirmation != 'Y' && confirmation != 'y') {
+            cout << "Deletion cancelled.\n";
+            return;
+        }
+
+        session.sql(
+            "DELETE FROM logistics.shipment WHERE shipment_id = ?"
+        ).bind(shipmentId).execute();
+        cout << "Shipment deleted successfully.\n";
+    }
+    catch (const mysqlx::Error& error) {
+        cerr << "Database error deleting shipment: "
+             << error.what() << "\n";
+    }
+    catch (const exception& error) {
+        cerr << "Error deleting shipment: "
+             << error.what() << "\n";
+    }
+}
