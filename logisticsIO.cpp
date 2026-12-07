@@ -12,6 +12,16 @@ ShipManager::ShipManager(
     DBConnection& connection,
     const LoggedInUser& user) :
     db(connection), currentUser(user) {}
+//RouteManager constructor
+RouteManager::RouteManager(
+    DBConnection& connection,
+    const LoggedInUser& user) :
+    db(connection), currentUser(user) {}
+//ShipmentManager constructor  
+ShipmentManager::ShipmentManager(
+    DBConnection& connection,
+    const LoggedInUser& user) :
+    db(connection), currentUser(user) {}
 
 //employee management menu
 void EmployeeManager::showMenu() {
@@ -31,22 +41,10 @@ void EmployeeManager::showMenu() {
             continue;
         }
         switch (choice) {
-            case 1:
-                EmployeeManager::viewEmployees();
-                break;
-    
-            case 2:
-                EmployeeManager::addEmployee();
-                break;
-    
-            case 3:
-                EmployeeManager::updateEmployee();
-                break;
-    
-            case 4:
-                EmployeeManager::deleteEmployee();
-                break;
-    
+            case 1: viewEmployees(); break;
+            case 2: addEmployee(); break;
+            case 3: updateEmployee(); break;
+            case 4: deleteEmployee(); break;
             case 0:
                 cout << "Returning to main menu...\n";
                 break;
@@ -59,7 +57,6 @@ void EmployeeManager::showMenu() {
 // Ship management menu
 void ShipManager::showMenu() {
     int choice;
-
     do {
         cout << "\n========== SHIP MANAGEMENT ==========\n";
         cout << "1. View Ships\n";
@@ -68,42 +65,93 @@ void ShipManager::showMenu() {
         cout << "4. Delete Ship\n";
         cout << "0. Back to Main Menu\n";
         cout << "===================================\n";
-
         cout << "Enter your choice: ";
-
         if (!(cin >> choice)) {
             cin.clear();
             cin.ignore(numeric_limits<streamsize>::max(), '\n');
             cout << "Invalid input. Please enter a number.\n";
             continue;
         }
-
         switch (choice) {
-            case 1:
-                viewShips();
-                break;
-
-            case 2:
-                addShip();
-                break;
-
-            case 3:
-                updateShip();
-                break;
-
-            case 4:
-                deleteShip();
-                break;
-
+            case 1: viewShips(); break;
+            case 2: addShip(); break;
+            case 3: updateShip(); break;
+            case 4: deleteShip(); break;
             case 0:
                 cout << "Returning to main menu...\n";
                 break;
+            default:
+                cout << "Invalid choice. Try again.\n";
+        }
+    } while (choice!=0);
+}
 
+// Route management menu
+void RouteManager::showMenu() {
+    int choice;
+    do {
+        cout << "\n========== ROUTE MANAGEMENT ==========\n";
+        cout << "1. View Routes\n";
+        cout << "2. Add Route\n";
+        cout << "3. Update Route\n";
+        cout << "4. Delete Route\n";
+        cout << "5. Add Stops to Route\n";
+        cout << "0. Back to Main Menu\n";
+        cout << "======================================\n";
+        cout << "Enter your choice: ";
+        if (!(cin >> choice)) {
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            cout << "Invalid input. Please enter a number.\n";
+            continue;
+        }
+        switch (choice) {
+            case 1: viewRoutes(); break;
+            case 2: addRoute(); break;
+            case 3: updateRoute(); break;
+            case 4: deleteRoute(); break;
+            case 5: addRouteStops(); break;
+            case 0:
+                cout << "Returning to main menu...\n";
+                break;
             default:
                 cout << "Invalid choice. Try again.\n";
         }
 
-    } while (choice != 0);
+    } while (choice!=0);
+}
+
+// Shipment management menu
+void ShipmentManager::showMenu() {
+    int choice;
+    do {
+        cout << "\n========== SHIPMENT MANAGEMENT ==========\n";
+        cout << "1. View Shipments\n";
+        cout << "2. Add Shipment\n";
+        cout << "3. Update Shipment\n";
+        cout << "4. Delete Shipment\n";
+        cout << "0. Back to Main Menu\n";
+        cout << "=========================================\n";
+        cout << "Enter your choice: ";
+        if (!(cin >> choice)) {
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            cout << "Invalid input. Please enter a number.\n";
+            continue;
+        }
+        switch (choice) {
+            case 1: viewShipments(); break;
+            case 2: addShipment(); break;
+            case 3: updateShipment(); break;
+            case 4: deleteShipment(); break;
+            case 0:
+                cout << "Returning to main menu...\n";
+                break;
+            default:
+                cout << "Invalid choice. Try again.\n";
+        }
+
+    } while (choice!=0);
 }
 
 //logisticsApp constructor
@@ -120,9 +168,9 @@ void LogisticsApp::run() {
         cout << "Role: " << currentUser.roleName << "\n\n";
 
         cout << "1. Employee Management\n";
-        cout << "2. Ship Management     \n";
-        cout << "3. Route Management (Coming Soon)\n";
-        cout << "4. Shipment Management (Coming Soon)\n";
+        cout << "2. Ship Management\n";
+        cout << "3. Route Management\n";
+        cout << "4. Shipment Management (in progress)\n";
         cout << "0. Logout\n";
         cout << "===========================================\n";
         cout << "Enter your choice: ";
@@ -152,11 +200,26 @@ void LogisticsApp::run() {
                 }
                 break;
             }
-            case 3:
-            case 4:
-                cout << "This feature is not implemented yet.\n";
+            case 3: {
+                if (hasPermission(currentUser, "MANAGE_ROUTES")) {
+                    RouteManager routeManager(db, currentUser);
+                    routeManager.showMenu();
+                }
+                else {
+                    cout << "You do not have permission to manage routes.\n";
+                }
                 break;
-    
+            }
+            case 4: {
+                if (hasPermission(currentUser, "MANAGE_SHIPMENTS")) {
+                    ShipmentManager shipmentManager(db, currentUser);
+                    shipmentManager.showMenu();
+                }
+                else {
+                    cout << "You do not have permission to manage shipments.\n";
+                }
+                break;
+            }
             case 0:
                 cout << "Logging out...\n";
                 break;
@@ -168,6 +231,7 @@ void LogisticsApp::run() {
 }
 
 //employeeManager functions
+
 void EmployeeManager::viewEmployees() {
     try {
         mysqlx::Session& session = db.getSession();
@@ -313,7 +377,7 @@ void EmployeeManager::deleteEmployee() {
     }
 }
 
-// Temporary ship management functions
+//shipManager functions
 
 void ShipManager::viewShips() {
     try {
@@ -528,3 +592,306 @@ void ShipManager::deleteShip() {
         cerr << "Error deleting ship: " << error.what() << "\n";
     }
 }
+
+//routeManager functions
+
+void RouteManager::viewRoutes() {
+    try {
+        mysqlx::Session& session = db.getSession();
+        mysqlx::SqlResult result = session.sql(
+            "SELECT r.route_id, r.route_name, "
+            "COALESCE("
+            "GROUP_CONCAT("
+            "CONCAT(rs.sequence_no, '. ', p.port_name) "
+            "ORDER BY rs.sequence_no SEPARATOR ' -> '"
+            "), 'No stops assigned') AS route_stops "
+            "FROM logistics.route AS r "
+            "LEFT JOIN logistics.route_stop AS rs "
+            "ON r.route_id = rs.route_id "
+            "LEFT JOIN logistics.port AS p "
+            "ON rs.port_id = p.port_id "
+            "GROUP BY r.route_id, r.route_name "
+            "ORDER BY r.route_id"
+        ).execute();
+        cout << "\n================ ROUTE LIST ================\n";
+        bool found = false;
+        for (mysqlx::Row row : result) {
+            found = true;
+            cout << "\nRoute ID: "
+                 << row[0].get<unsigned int>() << "\n";
+            cout << "Route Name: "
+                 << row[1].get<string>() << "\n";
+            cout << "Stops: "
+                 << row[2].get<string>() << "\n";
+            cout << "--------------------------------------------\n";
+        }
+        if (!found) {
+            cout << "No routes found.\n";
+        }
+        cout << "============================================\n";
+    }
+    catch (const mysqlx::Error& error) {
+        cerr << "Database error retrieving routes: "
+             << error.what() << "\n";
+    }
+    catch (const exception& error) {
+        cerr << "Error retrieving routes: "
+             << error.what() << "\n";
+    }
+}
+
+void RouteManager::addRoute() {
+    try {
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        string routeName;
+        cout << "Enter route name: ";
+        getline(cin, routeName);
+        if (routeName.empty()) {
+            cout << "Route name cannot be empty.\n";
+            return;
+        }
+
+        mysqlx::Session& session = db.getSession();
+        mysqlx::SqlResult result = session.sql(
+            "INSERT INTO logistics.route (route_name) "
+            "VALUES (?)"
+        ).bind(routeName).execute();
+        cout << "Route added successfully!\n";
+        cout << "New Route ID: "
+             << result.getAutoIncrementValue() << "\n";
+    }
+    catch (const mysqlx::Error& error) {
+        cerr << "Database error adding route: "
+             << error.what() << "\n";
+    }
+    catch (const exception& error) {
+        cerr << "Error adding route: "
+             << error.what() << "\n";
+    }
+}
+
+void RouteManager::updateRoute() {
+    try {
+        unsigned int routeId;
+        string newRouteName;
+        cout << "Enter route ID to update: ";
+        if (!(cin >> routeId) || routeId == 0) {
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            cout << "Invalid route ID.\n";
+            return;
+        }
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        cout << "Enter new route name: ";
+        getline(cin, newRouteName);
+        if (newRouteName.empty()) {
+            cout << "Route name cannot be empty.\n";
+            return;
+        }
+
+        mysqlx::Session& session = db.getSession();
+        mysqlx::SqlResult result = session.sql(
+            "UPDATE logistics.route "
+            "SET route_name = ? "
+            "WHERE route_id = ?"
+        ).bind(newRouteName, routeId).execute();
+        if (result.getAffectedItemsCount() == 0) {
+            cout << "Route not found, or no changes were made.\n";
+        }
+        else {
+            cout << "Route updated successfully!\n";
+        }
+    }
+    catch (const mysqlx::Error& error) {
+        cerr << "Database error updating route: "
+             << error.what() << "\n";
+    }
+    catch (const exception& error) {
+        cerr << "Error updating route: "
+             << error.what() << "\n";
+    }
+}
+
+void RouteManager::deleteRoute() {
+    if (!hasPermission(currentUser, "DELETE_RECORDS")) {
+        cout << "You do not have permission to delete routes.\n";
+        return;
+    }
+
+    try {
+        unsigned int routeId;
+        cout << "Enter route ID to delete: ";
+        if (!(cin >> routeId) || routeId == 0) {
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            cout << "Invalid route ID.\n";
+            return;
+        }
+        char confirmation;
+        cout << "Are you sure you want to delete route "
+             << routeId << "? (y/n): ";
+
+        cin >> confirmation;
+        if (confirmation != 'y' && confirmation != 'Y') {
+            cout << "Deletion cancelled.\n";
+            return;
+        }
+        mysqlx::Session& session = db.getSession();
+        mysqlx::SqlResult result = session.sql(
+            "DELETE FROM logistics.route "
+            "WHERE route_id = ?"
+        ).bind(routeId).execute();
+        if (result.getAffectedItemsCount() == 0) {
+            cout << "No route found with that ID.\n";
+        }
+        else {
+            cout << "Route deleted successfully!\n";
+        }
+    }
+    catch (const mysqlx::Error& error) {
+        cerr << "Database error deleting route: "
+             << error.what() << "\n";
+
+        cout << "The route may be referenced by existing "
+             << "ships or route stops.\n";
+    }
+    catch (const exception& error) {
+        cerr << "Error deleting route: "
+             << error.what() << "\n";
+    }
+}
+
+void RouteManager::viewPorts() {
+    try {
+        mysqlx::Session& session = db.getSession();
+        mysqlx::SqlResult result = session.sql(
+            "SELECT port_id, port_name "
+            "FROM logistics.port "
+            "ORDER BY port_id"
+        ).execute();
+        cout << "\n========== AVAILABLE PORTS ==========\n";
+        cout << "ID\tPort Name\n";
+        cout << "-------------------------------------\n";
+        bool found = false;
+        for (mysqlx::Row row : result) {
+            found = true;
+            cout << row[0].get<unsigned int>() << "\t"
+                 << row[1].get<string>() << "\n";
+        }
+        if (!found) {
+            cout << "No ports found.\n";
+        }
+        cout << "=====================================\n";
+    }
+    catch (const mysqlx::Error& error) {
+        cerr << "Database error retrieving ports: "
+             << error.what() << "\n";
+    }
+    catch (const exception& error) {
+        cerr << "Error retrieving ports: "
+             << error.what() << "\n";
+    }
+}
+
+void RouteManager::addRouteStops() {
+    mysqlx::Session& session = db.getSession();
+    bool transactionStarted = false;
+    try {
+        unsigned int routeId;
+        int numberOfStops;
+        // Display available ports
+        viewPorts();
+        // Get route ID
+        cout << "\nEnter route ID: ";
+        if (!(cin >> routeId) || routeId == 0) {
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            cout << "Invalid route ID.\n";
+            return;
+        }
+        // Check whether route exists
+        mysqlx::SqlResult routeResult = session.sql(
+            "SELECT COUNT(*) FROM logistics.route "
+            "WHERE route_id = ?"
+        ).bind(routeId).execute();
+        mysqlx::Row routeRow = routeResult.fetchOne();
+        if (routeRow[0].get<unsigned int>() == 0) {
+            cout << "Route not found.\n";
+            return;
+        }
+        // Get number of stops
+        cout << "How many stops do you want to add? ";
+        if (!(cin >> numberOfStops) || numberOfStops <= 0) {
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            cout << "Invalid number of stops.\n";
+            return;
+        }
+        // Find the current highest sequence number
+        mysqlx::SqlResult sequenceResult = session.sql(
+            "SELECT COALESCE(MAX(sequence_no), 0) "
+            "FROM logistics.route_stop "
+            "WHERE route_id = ?"
+        ).bind(routeId).execute();
+        mysqlx::Row sequenceRow = sequenceResult.fetchOne();
+        unsigned int nextSequence =
+            sequenceRow[0].get<unsigned int>() + 1;
+
+        // Start transaction
+        session.startTransaction();
+        transactionStarted = true;
+        // Insert each stop
+        for (int i = 0; i < numberOfStops; i++) {
+            int portId;
+            cout << "Enter port ID for stop "
+                 << nextSequence << ": ";
+            if (!(cin >> portId) || portId <= 0) {
+                cin.clear();
+                cin.ignore(numeric_limits<streamsize>::max(), '\n');
+                session.rollback();
+                transactionStarted = false;
+                cout << "Invalid port ID. Operation cancelled.\n";
+                return;
+            }
+
+            session.sql(
+                "INSERT INTO logistics.route_stop "
+                "(sequence_no, route_id, port_id) "
+                "VALUES (?, ?, ?)"
+            ).bind(nextSequence, routeId, portId).execute();
+            cout << "Stop added successfully.\n";
+            nextSequence++;
+        }
+        // Save all inserted stops
+        session.commit();
+        transactionStarted = false;
+        cout << "\nAll stops added successfully!\n";
+    }
+    catch (const mysqlx::Error& error) {
+        if (transactionStarted) {
+            try {
+                session.rollback();
+            }
+            catch (...) {}
+        }
+        cerr << "Database error adding route stops: "
+             << error.what() << "\n";
+    }
+    catch (const exception& error) {
+        if (transactionStarted) {
+            try {
+                session.rollback();
+            }
+            catch (...) {}
+        }
+        cerr << "Error adding route stops: "
+             << error.what() << "\n";
+    }
+}
+
+//ShipmentManager functions
+
+void ShipmentManager::viewShipments() {}
+void ShipmentManager::addShipment() {}
+void ShipmentManager::updateShipment() {}
+void ShipmentManager::deleteShipment() {}

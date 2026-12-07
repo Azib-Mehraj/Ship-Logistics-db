@@ -31,7 +31,38 @@ class ShipManager {
         void updateShip();
         void deleteShip();
     };
+  
+class RouteManager {
+private:
+    DBConnection& db;
+    const LoggedInUser& currentUser;
 
+public:
+    RouteManager(DBConnection& connection, const LoggedInUser& user);
+    void showMenu();
+    void viewRoutes();
+    void addRoute();
+    void updateRoute();
+    void deleteRoute();
+    void viewPorts();
+    void addRouteStops();
+};
+
+class ShipmentManager {
+private:
+    DBConnection& db;
+    const LoggedInUser& currentUser;
+
+public:
+    ShipmentManager(DBConnection& connection, const LoggedInUser& user);
+
+    void showMenu();
+    void viewShipments();
+    void addShipment();
+    void updateShipment();
+    void deleteShipment();
+};
+    
 class LogisticsApp {
 private:
     DBConnection& db;
